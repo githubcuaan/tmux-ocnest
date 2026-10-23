@@ -1,4 +1,6 @@
-# tmux-opencode-session-manager
+# tmux-ocnest
+
+A tmux nest for all your opencode sesssion !
 
 https://github.com/user-attachments/assets/4ef70f60-e4f0-40ee-914a-4c4057ba234e
 
