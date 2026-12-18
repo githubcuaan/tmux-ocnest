@@ -38,7 +38,7 @@ OpenCode V2 service. Missing bindings or unavailable status show `?`.
 Add to `~/.tmux.conf` (or `~/.config/tmux/tmux.conf`):
 
 ```tmux
-set -g @plugin 'githubcuaan/tmux-opencode-session-manager'
+set -g @plugin 'githubcuaan/tmux-ocnest'
 ```
 
 Then hit `prefix` + <kbd>I</kbd> to install.
@@ -51,13 +51,13 @@ Then hit `prefix` + <kbd>I</kbd> to install.
 ### Manual install
 
 ```sh
-git clone https://github.com/githubcuaan/tmux-opencode-session-manager ~/clone/path
+git clone https://github.com/githubcuaan/tmux-ocnest ~/clone/path
 ```
 
 Add to `~/.tmux.conf`, then reload (`prefix` + <kbd>r</kbd> or `tmux source ~/.tmux.conf`):
 
 ```tmux
-run-shell ~/clone/path/tmux-opencode-session-manager.tmux
+run-shell ~/clone/path/tmux-ocnest.tmux
 ```
 
 ## Usage
@@ -101,7 +101,7 @@ array in `~/.config/opencode/cli.json` (or `$XDG_CONFIG_HOME/opencode/cli.json`)
 
 ```json
 {
-  "plugins": ["/absolute/path/to/tmux-opencode-session-manager/opencode-plugin"]
+  "plugins": ["/absolute/path/to/tmux-ocnest/opencode-plugin"]
 }
 ```
 

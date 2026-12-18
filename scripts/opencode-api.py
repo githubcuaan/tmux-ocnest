@@ -125,7 +125,7 @@ def main():
         else:
             raise ValueError("Unknown API helper mode")
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
-        print("tmux-opencode-session-manager: " + str(error), file=sys.stderr)
+        print("tmux-ocnest: " + str(error), file=sys.stderr)
         return 1
     return 0
 
