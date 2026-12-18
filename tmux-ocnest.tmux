@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tmux-opencode-session-manager
+# tmux-ocnest
 #
 # List, monitor status, and jump across nested opencode sessions from a
 # single popup. tpm runs this file as an executable on tmux startup; it reads

@@ -45,7 +45,7 @@ emit_rows() {
 }
 
 if ! command -v fzf >/dev/null 2>&1; then
-  tmux display-message "tmux-opencode-session-manager: fzf is required for the picker"
+  tmux display-message "tmux-ocnest: fzf is required for the picker"
   exit 0
 fi
 
