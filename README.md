@@ -13,7 +13,7 @@ end up with a dozen of them and no way to tell which are finished without openin
 each one. This plugin gives you:
 
 - **A central picker** (`prefix` + `T`) listing every running opencode session.
-- **Live status** per bound conversation — `busy` / `idle` / `unknown` — read from the
+- **Live status** per bound conversation — `error` / `unread` / `busy` / `idle` / `unknown` — read from the
   opencode server API, so you instantly see which need you.
 - **A live preview** of each session's screen right in the picker.
 - **Smart jump** — selecting a session switches your client to the window it
@@ -76,8 +76,13 @@ Inside the picker:
 | `ctrl-r`                                    | Reopen the TUI with its bound conversation                                |
 | `ctrl-n`,`ctrl-p`,`↑` / `↓`, type to filter | fzf navigation                                                            |
 
-Inactive conversations (`idle`) sort to the top. This does not imply successful
-completion or that background work has stopped.
+Conversations that need attention sort to the top: `error` first, then `unread`,
+then `idle`. This does not imply that background work has stopped.
+
+- `error` (white on red): the last run failed and has not been viewed. The error
+  message is shown at the end of the row. Once you open the conversation (here,
+  or in the opencode TUI) it becomes `idle`.
+- `unread` (cyan): finished after the last time you opened it from tmux-ocnest.
 
 ## Status setup
 
@@ -130,7 +135,10 @@ startup to the TUI and does not require a successful API request first.
 4. Metadata comes from `/api/session/<id>`, deduplicated by ID with at most four
    concurrent requests. `data.time.updated` supplies the displayed age.
 5. A known session with `type: running` is `busy`; a known session absent from
-   the active map is `idle`. Missing IDs, deleted sessions, request failures,
+   the active map is `idle`, or `error` when `data.outcome` is `failed` and
+   `data.time.viewed` is older than `data.time.idle`; the text comes from the
+   latest `idle` message's `error` (`/api/session/<id>/message?type=idle`).
+   Missing IDs, deleted sessions, request failures,
    invalid responses, and unsupported active states are `unknown` (`?`).
 
 The active endpoint reports only foreground drains owned by the queried server.
