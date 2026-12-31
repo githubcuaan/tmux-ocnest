@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 prefix="$(get_tmux_option @opencode_session_prefix 'opencode-')"
 
 emit_rows() {
-  local now s state at path icon rank ago seen unread
+  local now s state at path icon rank ago seen unread err
   now=$(date +%s)
 
   # Status + last-updated come from the opencode server API.
@@ -23,10 +23,15 @@ emit_rows() {
     state=$(printf '%s' "$status_output" | awk -v session="$s" -F'\t' '$1 == session {print $2}')
     [ -z "$state" ] && state="unknown"
     at=$(printf '%s' "$status_output" | awk -v session="$s" -F'\t' '$1 == session {print $4}')
+    err=$(printf '%s' "$status_output" | awk -v session="$s" -F'\t' '$1 == session {print $5}')
     path=$(tmux display-message -p -t "$s" '#{pane_current_path}' 2>/dev/null)
     # Unread = idle, and updated after the last time the user viewed it.
     # No @opencode_seen yet means "never tracked", treated as read.
     seen=$(tmux show-option -qv -t "$s" @opencode_seen 2>/dev/null)
+    # A failure the user already viewed (in the TUI, or here) is plain idle.
+    if [ "$state" = error ] && [[ "$at" =~ ^[0-9]{1,15}$ ]] && [[ "$seen" =~ ^[0-9]{1,15}$ ]] && ((10#$seen >= 10#$at)); then
+      state=idle
+    fi
     unread=0
     if [ "$state" = idle ] && [[ "$at" =~ ^[0-9]{1,15}$ ]] && [[ "$seen" =~ ^[0-9]{1,15}$ ]] && ((10#$at > 10#$seen)); then
       unread=1
@@ -35,6 +40,7 @@ emit_rows() {
     idle) [ "$unread" = 1 ] && state=unread ;;
     esac
     case "$state" in
+    error) icon=$'\033[1;97;41m󰅚 error \033[0m' rank=-1 ;; # white on red - last run failed, not viewed yet
     unread) icon=$'\033[1;38;5;51m󱚟 unread \033[0m' rank=0 ;; # bold cyan - finished, not viewed yet
     busy) icon=$'\033[31m󱚝 \033[0m busy   ' rank=3 ;;     # red    - busy, leave it
     idle) icon=$'\033[32m󱜙 \033[0m idle   ' rank=1 ;;     # green  - no foreground drain
@@ -42,8 +48,9 @@ emit_rows() {
     esac
     # Age = minutes since the session's last activity (time.updated from API).
     if [[ "$at" =~ ^[0-9]{1,15}$ ]]; then ago="$(((now * 1000 - 10#$at) / 60000))m"; else ago='-'; fi
-    # rank \t session \t icon \t age \t path   (rank/session hidden via --with-nth)
-    printf '%s\t%s\t%s\t%5s\t%s\n' "$rank" "$s" "$icon" "$ago" "${path/#$HOME/~}"
+    # rank \t session \t icon \t age \t path \t error   (rank/session hidden via --with-nth)
+    [ "$state" = error ] && err=$'\033[31m'"$err"$'\033[0m' || err=''
+    printf '%s\t%s\t%s\t%5s\t%s\t%s\n' "$rank" "$s" "$icon" "$ago" "${path/#$HOME/~}" "$err"
     # rank asc (attention-needed floats up), then age asc so the session that
     # finished just now sits at the top of its group. -k4,4n reads the leading
     # number of the age field ("5m" -> 5; "-" -> 0).
@@ -62,7 +69,7 @@ fi
 
 self="${BASH_SOURCE[0]}"
 export FZF_DEFAULT_OPTS=''
-sel=$(emit_rows | fzf --ansi --delimiter='\t' --with-nth=3,4,5 \
+sel=$(emit_rows | fzf --ansi --delimiter='\t' --with-nth=3,4,5,6 \
   --reverse --cycle --header='Bound conversations · 󰿄 enter: jump · 󰧧 ctrl-x: close TUI ·  ctrl-r: reopen TUI' \
   --preview="tmux capture-pane -ept {2}" --preview-window='bottom,70%' \
   --bind="ctrl-x:execute-silent(tmux kill-session -t {2})+reload($self --list)" \
