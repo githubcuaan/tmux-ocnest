@@ -49,12 +49,40 @@ def valid_id(value):
     )
 
 
+def clean_text(value, limit=200):
+    # One line, no tabs: the value is emitted as a TSV column.
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def failure(command, session_id, deadline):
+    """Error text of the latest idle message, or "failed" if it cannot be read."""
+    try:
+        response = request(
+            command,
+            ["get", "/api/session/" + session_id + "/message", "--param", "type=idle"],
+            deadline,
+        )
+        messages = response.get("data") if isinstance(response, dict) else None
+        for message in messages if isinstance(messages, list) else []:
+            if isinstance(message, dict) and message.get("type") == "idle":
+                error = message.get("error")
+                if isinstance(error, dict) and error.get("message"):
+                    kind = error.get("type")
+                    text = clean_text(error["message"])
+                    return clean_text(f"{kind}: {text}" if kind else text)
+                break
+    except (OSError, ValueError, RuntimeError, TimeoutError):
+        pass
+    return "failed"
+
+
 def metadata(command, session_id, deadline):
     try:
         response = request(command, ["get", "/api/session/" + session_id], deadline)
         data = response.get("data") if isinstance(response, dict) else None
         if not isinstance(data, dict) or data.get("id") != session_id:
-            return False, ""
+            return False, "", None
         timestamp = (
             data.get("time", {}).get("updated")
             if isinstance(data.get("time"), dict)
@@ -67,9 +95,19 @@ def metadata(command, session_id, deadline):
             and timestamp >= 0
         ):
             updated = str(int(timestamp))
-        return True, updated
+        # Failed and not yet viewed (OpenCode sets time.viewed when it is seen).
+        error = None
+        times = data.get("time") if isinstance(data.get("time"), dict) else {}
+        idle, viewed = times.get("idle"), times.get("viewed")
+        if data.get("outcome") == "failed" and not (
+            type(idle) in (int, float)
+            and type(viewed) in (int, float)
+            and viewed >= idle
+        ):
+            error = failure(command, session_id, deadline)
+        return True, updated, error
     except (OSError, ValueError, RuntimeError, TimeoutError):
-        return False, ""
+        return False, "", None
 
 
 def statuses(command, deadline):
@@ -94,17 +132,17 @@ def statuses(command, deadline):
                 details = dict(zip(ids, results))
 
     for name, session_id in bindings:
-        exists, updated = details.get(session_id, (False, ""))
+        exists, updated, error = details.get(session_id, (False, "", None))
         state = "unknown"
         if exists and active is not None:
             if session_id not in active:
-                state = "idle"
+                state = "error" if error is not None else "idle"
             elif (
                 isinstance(active[session_id], dict)
                 and active[session_id].get("type") == "running"
             ):
                 state = "busy"
-        print("\t".join((name, state, session_id, updated)))
+        print("\t".join((name, state, session_id, updated, error or "")))
 
 
 def main():

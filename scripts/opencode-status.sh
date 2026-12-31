@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Status of bound OpenCode V2 conversations on the shared service.
-# --list (default): tmux_name<TAB>status<TAB>session_id<TAB>updated_ms
+# --list (default): tmux_name<TAB>status<TAB>session_id<TAB>updated_ms<TAB>error
 # <tmux-session-name>: status only
 # busy = running foreground drain; idle = known session absent from active map.
+# error = idle, last run failed and OpenCode has not marked it viewed (error text in column 5).
 # Missing bindings, failed requests, and invalid responses are unknown.
 set -uo pipefail
 
@@ -39,7 +40,7 @@ bindings() {
 rows=$(bindings)
 [ -n "$rows" ] || exit 0
 if ! output=$(printf '%s\n' "$rows" | python3 "$DIR/opencode-api.py" "$timeout" "$cmd" status); then
-  output=$(printf '%s\n' "$rows" | awk -F '\t' 'BEGIN { OFS="\t" } { print $1, "unknown", $2, "" }')
+  output=$(printf '%s\n' "$rows" | awk -F '\t' 'BEGIN { OFS="\t" } { print $1, "unknown", $2, "", "" }')
 fi
 
 if [ -n "$target" ] && [ "$target" != '--list' ]; then
