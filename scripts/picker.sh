@@ -12,7 +12,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 prefix="$(get_tmux_option @opencode_session_prefix 'opencode-')"
 
 emit_rows() {
-  local now s state at path icon rank ago
+  local now s state at path icon rank ago seen unread
   now=$(date +%s)
 
   # Status + last-updated come from the opencode server API.
@@ -24,7 +24,18 @@ emit_rows() {
     [ -z "$state" ] && state="unknown"
     at=$(printf '%s' "$status_output" | awk -v session="$s" -F'\t' '$1 == session {print $4}')
     path=$(tmux display-message -p -t "$s" '#{pane_current_path}' 2>/dev/null)
+    # Unread = idle, and updated after the last time the user viewed it.
+    # No @opencode_seen yet means "never tracked", treated as read.
+    seen=$(tmux show-option -qv -t "$s" @opencode_seen 2>/dev/null)
+    unread=0
+    if [ "$state" = idle ] && [[ "$at" =~ ^[0-9]{1,15}$ ]] && [[ "$seen" =~ ^[0-9]{1,15}$ ]] && ((10#$at > 10#$seen)); then
+      unread=1
+    fi
     case "$state" in
+    idle) [ "$unread" = 1 ] && state=unread ;;
+    esac
+    case "$state" in
+    unread) icon=$'\033[1;38;5;51m󱚟 unread \033[0m' rank=0 ;; # bold cyan - finished, not viewed yet
     busy) icon=$'\033[31m󱚝 \033[0m busy   ' rank=3 ;;     # red    - busy, leave it
     idle) icon=$'\033[32m󱜙 \033[0m idle   ' rank=1 ;;     # green  - no foreground drain
     *) icon=$'\033[90m󱚡 \033[0m   ?    ' rank=2 ;;        # grey   - unknown (server not reachable)
@@ -68,4 +79,7 @@ parent=$(tmux show-options -gqv @opencode_parent 2>/dev/null)
 [ -n "$origin" ] && [ -n "$parent" ] &&
   tmux switch-client -c "$parent" -t "$origin" 2>/dev/null
 
+mark_seen() { tmux set-option -t "$target" @opencode_seen "$(date +%s%3N)" 2>/dev/null; }
+mark_seen
 tmux attach-session -t "$target"
+mark_seen
