@@ -35,7 +35,7 @@ emit_rows() {
     idle) [ "$unread" = 1 ] && state=unread ;;
     esac
     case "$state" in
-    unread) icon=$'\033[33m󰂚 \033[0m unread ' rank=0 ;;   # yellow - finished, not viewed yet
+    unread) icon=$'\033[1;38;5;51m󱚟 unread \033[0m' rank=0 ;; # bold cyan - finished, not viewed yet
     busy) icon=$'\033[31m󱚝 \033[0m busy   ' rank=3 ;;     # red    - busy, leave it
     idle) icon=$'\033[32m󱜙 \033[0m idle   ' rank=1 ;;     # green  - no foreground drain
     *) icon=$'\033[90m󱚡 \033[0m   ?    ' rank=2 ;;        # grey   - unknown (server not reachable)
